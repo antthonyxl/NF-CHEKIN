@@ -22,6 +22,8 @@ class ConsultaBigQueryTeste(unittest.TestCase):
         self.assertIn("`empresa-bi-123.controle_recebimento.entrada_auto_nf`", sql)
         self.assertIn("WHERE EXISTS", sql)
         self.assertIn("REGEXP_EXTRACT", sql)
+        self.assertIn("([0-9]{1,3})", sql)
+        self.assertIn("r\"^'\"", sql)
         self.assertIn("SAFE_CAST", sql)
 
     def test_consulta_custos_recusa_identificador_inseguro(self):

@@ -68,18 +68,29 @@ class TestCusto(unittest.TestCase):
         pendentes = dados.loc[dados["SITUACAO"].isin(["Sem check-in", "Chave inválida"])]
         self.assertEqual(somar_custo_sem_checkin(pendentes), 368.49)
 
-    def test_visao_apresentacao_inicia_por_custo_crescente(self):
-        dados = associar_custos(auto_base(), custos_base())
+    def test_visao_apresentacao_inicia_por_custo_decrescente(self):
+        custos = pd.DataFrame([
+            {"COD_EMPRESA": "1", "NF": "33713", "SERIE": "1", "Quantidade": "2", "Custo Liquido": "150.00"},
+            {"COD_EMPRESA": "3", "NF": "22", "SERIE": "1", "Quantidade": "4", "Custo Liquido": "800.00"},
+        ])
+        dados = associar_custos(auto_base(), custos)
         html = montar_matriz(
-            dados, com_checkin=False, paleta=PALETA, ordenar_por_custo_ascendente=True
+            dados, com_checkin=False, paleta=PALETA, ordenar_por_custo_descendente=True
         )
         raw = re.search(r'<script id="payload" type="application/json">(.*?)</script>', html, re.S)
         payload = json.loads(raw.group(1))
         self.assertEqual(
             [g["loja"] for g in payload["groups"]],
-            ["001-CARPINA", "002-LOJA", "003-LOJA"],
+            ["003-LOJA", "001-CARPINA", "002-LOJA"],
         )
-        self.assertIn('"col": 4, "direction": 1, "active": true', html)
+        self.assertIn('"col": 4, "direction": -1, "active": true', html)
+
+    def test_serie_alfanumerica_aceita(self):
+        c = pd.DataFrame([{"COD_EMPRESA": "1", "NF": "33713", "SERIE": "U", "Quantidade": "3", "Custo Liquido": "450,00"}])
+        d = associar_custos(auto_base(), c)
+        self.assertEqual(d.loc[0, "SITUACAO_CUSTO"], "Localizado")
+        self.assertEqual(d.loc[0, "SERIE_CUSTO"], "U")
+        self.assertEqual(d.loc[0, "CUSTO_LIQUIDO"], 450.0)
 
     def test_quantidade_fracionaria_e_localidade(self):
         c = pd.DataFrame([{"COD_EMPRESA": "1", "NF": "33713", "SERIE": "001", "Quantidade": "6,25", "Custo Liquido": "1.234,56"}])

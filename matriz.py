@@ -26,7 +26,8 @@ def quantidade_br(n: object) -> str:
     if n is None or pd.isna(n):
         return "—"
     # Os dados de quantidade do Excel podem ser fracionários.
-    return numero_br(n, 6).rstrip("0").rstrip(",") if "," in numero_br(n, 6) else numero_br(n)
+    formatado = numero_br(n, 6)
+    return formatado.rstrip("0").rstrip(",") if "," in formatado else formatado
 
 
 def moeda(n: object) -> str:

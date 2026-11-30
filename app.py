@@ -92,16 +92,19 @@ def _invalidar_cache_nova_janela(janela: str) -> None:
             estado["janela"] = janela
 
 
+COD_LOJA_MAX = 499
+
+
 def filtrar_lojas_do_link(dados: pd.DataFrame) -> pd.DataFrame:
-    """No link compartilhável, manter somente as lojas 001–068 da base atual.
+    """No link compartilhável, manter somente as lojas (códigos 001–499).
 
     COD_LOJA vem de EMPRESA, e não do nome exibido pelo CHECKIN.
     Assim são excluídos os CDs (988, 989, 993, 995, 996, 998, 999),
-    a unidade CSC (552) e a darkstore (700), sem excluir lojas ainda
-    não classificadas no cadastro Regional/Distrital (ex.: 025-TAMBAU).
+    a unidade CSC (552) e a darkstore (700), sem excluir lojas novas ou
+    ainda não classificadas no cadastro Regional/Distrital (ex.: 025-TAMBAU).
     """
     codigo = pd.to_numeric(dados["COD_LOJA"], errors="coerce")
-    return dados.loc[codigo.between(1, 68).fillna(False)].copy()
+    return dados.loc[codigo.between(1, COD_LOJA_MAX).fillna(False)].copy()
 
 @st.cache_data(show_spinner=False, ttl=None, max_entries=2)
 def carregar_dados_conciliados(janela_atualizacao: str) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
@@ -121,7 +124,7 @@ def carregar_dados_conciliados(janela_atualizacao: str) -> tuple[pd.DataFrame, p
 
 def gerar_csv(df: pd.DataFrame, colunas: list[str]) -> bytes:
     recorte = df.loc[:, colunas].copy()
-    for coluna in ("DTAENTRADA", "DTAEMISSAO", "ENTRADA_CHECKIN"):
+    for coluna in ("DTAENTRADA", "DTAEMISSAO", "ENTRADA_CHECKIN", "Entrada"):
         if coluna in recorte:
             recorte[coluna] = pd.to_datetime(recorte[coluna], errors="coerce").dt.strftime("%d/%m/%Y")
     return recorte.to_csv(index=False, sep=";", decimal=",", encoding="utf-8-sig").encode("utf-8-sig")
@@ -159,7 +162,7 @@ if not visao_compartilhada:
         escuro = st.toggle("Modo escuro", value=False)
         st.markdown('<div class="aq-sidebar-label">DADOS DO BIGQUERY</div>', unsafe_allow_html=True)
         st.caption("Atualização automática às 08h, 12h e 17h (horário de Brasília).")
-        if st.button("Atualizar dados agora", use_container_width=True):
+        if st.button("Atualizar dados agora", width="stretch"):
             limpar_cache()
             carregar_dados_conciliados.clear()
 else:
@@ -185,7 +188,7 @@ tema = visual.paleta(escuro)
 if not visao_compartilhada:
     visual.cabecalho(
         "Conciliação de notas fiscais",
-        "Acompanhamento das Notas com entradas automaticas.",
+        "Acompanhamento das Notas com entradas automáticas.",
         etiqueta="CONTROLE OPERACIONAL / ENTRADA DE NF",
     )
 
@@ -219,14 +222,23 @@ if not visao_compartilhada:
                 "Filtrar por Distrital", opcoes_distritais,
                 placeholder="Todos os distritais", key=chave_distrital,
             )
+        base_unidades = filtrar_hierarquia(dados, regionais, distritais)
+        opcoes_lojas = sorted(base_unidades["EMPRESA"].dropna().astype(str).unique().tolist())
+        chave_unidades = "filtro_unidades"
+        if chave_unidades in st.session_state:
+            st.session_state[chave_unidades] = [
+                nome for nome in st.session_state[chave_unidades] if nome in opcoes_lojas
+            ]
         filtros_col1, filtros_col2 = st.columns([3, 2])
         with filtros_col1:
-            todas_lojas = sorted(dados["EMPRESA"].dropna().astype(str).unique().tolist())
-            unidades = st.multiselect("Filtrar por loja / CD", todas_lojas, placeholder="Todas as unidades")
+            unidades = st.multiselect(
+                "Filtrar por loja / CD", opcoes_lojas,
+                placeholder="Todas as unidades", key=chave_unidades,
+            )
         with filtros_col2:
             consulta = st.text_input("Pesquisar número da NF", placeholder="Digite o número da nota")
 
-    filtrados = filtrar_hierarquia(dados, regionais, distritais)
+    filtrados = base_unidades
     if unidades:
         filtrados = filtrados.loc[filtrados["EMPRESA"].isin(unidades)]
     if consulta.strip():
@@ -250,7 +262,7 @@ def exibir_kpis(titulo_valor: str, valor: float, descricao_valor: str) -> None:
     """Renderiza os quatro indicadores usando o valor da aba atualmente aberta."""
     k1, k2, k3, k4 = st.columns(4)
     with k1:
-        visual.kpi("Entradas Automaticas", numero_br(len(filtrados)), "Quantidade de Notas", "blue")
+        visual.kpi("Entradas Automáticas", numero_br(len(filtrados)), "Quantidade de Notas", "blue")
     with k2:
         visual.kpi("Com check-in", numero_br(len(localizados)), "Notas com Check-in", "teal")
     with k3:

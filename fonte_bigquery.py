@@ -39,8 +39,10 @@ def _consultar(sql: str, location: str, _cliente) -> pd.DataFrame:
     # Evita uma consulta inesperadamente grande por erro no identificador de tabela.
     config = bigquery.QueryJobConfig(maximum_bytes_billed=2 * 1024**3)
     job = _cliente.query(sql, location=location, job_config=config)
-    linhas = (dict(linha.items()) for linha in job.result(page_size=10000))
-    return pd.DataFrame.from_records(linhas)
+    resultado = job.result(page_size=10000)
+    colunas = [campo.name for campo in resultado.schema]
+    linhas = [linha.values() for linha in resultado]
+    return pd.DataFrame(linhas, columns=colunas)
 
 
 def carregar_bases() -> tuple[pd.DataFrame, pd.DataFrame]:

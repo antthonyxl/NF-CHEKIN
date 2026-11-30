@@ -48,6 +48,15 @@ def extrair_codigo_loja(serie: pd.Series, *, auto: bool) -> pd.Series:
     return pd.to_numeric(s, errors="coerce").astype("Int64")
 
 
+def converter_numero_br(serie: pd.Series) -> pd.Series:
+    """Aceita numérico, decimal com ponto e padrão BR com vírgula (ex.: 1.234,56)."""
+    s = serie.astype("string").str.strip().str.replace(r"\s+", "", regex=True)
+    ambos = s.str.contains(",", regex=False, na=False) & s.str.contains(".", regex=False, na=False)
+    s = s.where(~ambos, s.str.replace(".", "", regex=False))
+    s = s.str.replace(",", ".", regex=False)
+    return pd.to_numeric(s, errors="coerce")
+
+
 def converter_data(serie: pd.Series) -> pd.Series:
     """Reconhece datas Excel serializadas e datetimes sem confundir seriais com nanossegundos."""
     num = pd.to_numeric(serie, errors="coerce")
@@ -95,7 +104,7 @@ def conciliar(auto: pd.DataFrame, checkin: pd.DataFrame) -> tuple[pd.DataFrame, 
     a["DTAEMISSAO"] = converter_data(a["DTAEMISSAO"])
     a["DTAENTRADA"] = converter_data(a["DTAENTRADA"])
     c["Entrada"] = converter_data(c["Entrada"])
-    c["Valor"] = pd.to_numeric(c["Valor"], errors="coerce")
+    c["Valor"] = converter_numero_br(c["Valor"])
 
     validos_c = c["COD_LOJA"].notna() & c["NF_NORMALIZADA"].str.fullmatch(r"\d+").fillna(False)
     validos_a = a["COD_LOJA"].notna() & a["NF_NORMALIZADA"].str.fullmatch(r"\d+").fillna(False)

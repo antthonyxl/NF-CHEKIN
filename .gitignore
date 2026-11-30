@@ -11,6 +11,8 @@ data/*.xlsx
 data/*.xls
 data/*.csv
 carga_*.csv
+ENTRADA AUTO NF LOJAS.txt
+*.patch
 
 *service-account*.json
 *credenciais*.json

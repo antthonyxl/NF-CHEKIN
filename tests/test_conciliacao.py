@@ -40,6 +40,14 @@ class ConciliaNotasTest(unittest.TestCase):
         self.assertTrue(pd.isna(out.loc[2, "VALOR_CHECKIN"]))
         self.assertEqual(kpi["valor_localizado_unico"], 100.50)
 
+    def test_valor_checkin_formato_br(self):
+        ck = self.ck.copy()
+        ck["Valor"] = ck["Valor"].astype(object)
+        ck.loc[0, "Valor"] = "1.234,56"
+        out, _, kpi = conciliar(self.auto, ck)
+        self.assertEqual(out.loc[0, "VALOR_CHECKIN"], 1234.56)
+        self.assertEqual(kpi["valor_localizado_unico"], 1234.56)
+
     def test_datas_excel(self):
         serial = converter_data(pd.Series([46296, 46332]))
         self.assertEqual(str(serial.iloc[0].date()), "2026-10-01")

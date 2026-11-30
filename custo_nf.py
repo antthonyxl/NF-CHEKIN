@@ -7,19 +7,9 @@ A base original da Auto NF é preservada linha a linha.
 from __future__ import annotations
 
 import pandas as pd
-from conciliacao import CHAVE, normalizar_numero_nf, validar_colunas
+from conciliacao import CHAVE, converter_numero_br, normalizar_numero_nf, validar_colunas
 
 COLUNAS_CUSTO = ["COD_EMPRESA", "NF", "SERIE", "Quantidade", "Custo Liquido"]
-
-
-def _numerico(series: pd.Series) -> pd.Series:
-    """Aceita NUMERIC BigQuery, texto decimal com ponto e padrão BR com vírgula."""
-    s = series.astype("string").str.strip().str.replace(r"\s+", "", regex=True)
-    # 1.234,56 -> 1234.56; 1234,56 -> 1234.56; 1234.56 permanece.
-    ambos = s.str.contains(",", regex=False, na=False) & s.str.contains(".", regex=False, na=False)
-    s = s.where(~ambos, s.str.replace(".", "", regex=False))
-    s = s.str.replace(",", ".", regex=False)
-    return pd.to_numeric(s, errors="coerce")
 
 
 def associar_custos(dados_auto: pd.DataFrame, custos: pd.DataFrame) -> pd.DataFrame:
@@ -31,13 +21,13 @@ def associar_custos(dados_auto: pd.DataFrame, custos: pd.DataFrame) -> pd.DataFr
     origem["COD_LOJA"] = pd.to_numeric(origem["COD_EMPRESA"], errors="coerce").astype("Int64")
     origem["NF_NORMALIZADA"] = normalizar_numero_nf(origem["NF"], retirar_serie=False)
     origem["SERIE_CUSTO"] = normalizar_numero_nf(origem["SERIE"], retirar_serie=False)
-    origem["QUANTIDADE_CUSTO"] = _numerico(origem["Quantidade"])
-    origem["CUSTO_LIQUIDO"] = _numerico(origem["Custo Liquido"])
+    origem["QUANTIDADE_CUSTO"] = converter_numero_br(origem["Quantidade"])
+    origem["CUSTO_LIQUIDO"] = converter_numero_br(origem["Custo Liquido"])
 
     base_valida = origem.loc[
         origem["COD_LOJA"].notna() &
         origem["NF_NORMALIZADA"].str.fullmatch(r"\d+").fillna(False) &
-        origem["SERIE_CUSTO"].str.fullmatch(r"\d+").fillna(False)
+        origem["SERIE_CUSTO"].ne("")
     ].copy()
 
     # Duplicata IDÊNTICA não cria novo custo; mesmo loja + NF com série,
